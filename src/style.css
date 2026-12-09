@@ -604,3 +604,36 @@ h2 {
 .loading {
   z-index: 3;
 }
+.angle-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.axis-reset {
+  padding: 4px 5px;
+  background: transparent;
+  border-color: transparent;
+  font-size: 10px;
+  color: #a7bcaf;
+}
+.focal-presets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 13px;
+}
+.focal-presets button {
+  padding: 7px 0;
+  font-size: 11px;
+}
+.focal-presets button small {
+  display: block;
+  font-size: 8px;
+  color: #8b9d99;
+  margin-top: 3px;
+}
+.focal-presets button[aria-pressed="true"] {
+  border-color: #86b9a4;
+  background: #263731;
+  color: #c9f0df;
+}

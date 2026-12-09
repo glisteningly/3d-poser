@@ -109,6 +109,7 @@ export async function calibrate(
 export function matchedPose(
   calibration: Calibration,
   target: FaceResult,
+  currentCamera: Pose["camera"] = calibration.pose.camera,
 ): Pose {
   const source = new Quaternion().fromArray(calibration.face.rotation);
   const delta = new Quaternion()
@@ -122,8 +123,14 @@ export function matchedPose(
       new Vector3().fromArray(c.up),
     ),
   );
-  const q = cameraRotation
-    .clone()
+  const currentRotation = new Quaternion().setFromRotationMatrix(
+    new Matrix4().lookAt(
+      new Vector3().fromArray(currentCamera.position),
+      new Vector3().fromArray(currentCamera.target),
+      new Vector3().fromArray(currentCamera.up),
+    ),
+  );
+  const q = currentRotation
     .multiply(delta)
     .multiply(cameraRotation.clone().invert())
     .multiply(new Quaternion().fromArray(calibration.pose.rotation))
@@ -132,10 +139,10 @@ export function matchedPose(
     ...calibration.pose,
     rotation: q.toArray(),
     camera: {
-      position: [...c.position],
-      target: [...c.target],
-      up: [...c.up],
-      fov: c.fov,
+      position: [...currentCamera.position],
+      target: [...currentCamera.target],
+      up: [...currentCamera.up],
+      fov: currentCamera.fov,
     },
   };
 }

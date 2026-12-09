@@ -9,6 +9,9 @@ import {
 } from "vue";
 import { Euler, MathUtils } from "three";
 import { Viewer } from "./viewer";
+import { readSettings, writeSettings } from "./settings";
+const settings = readSettings();
+const focalPresets = [24, 35, 50, 85, 135];
 import {
   detectFace,
   calibrate,
@@ -27,14 +30,14 @@ const loading = ref(false),
   modelName = ref(""),
   triangles = ref(0);
 const angles = reactive({ pitch: 0, yaw: 0, roll: 0 });
-const focal = ref(61),
-  background = ref("#202630"),
-  exposure = ref(1),
-  grid = ref(true),
-  axes = ref(false),
-  transparent = ref(false);
-const width = ref(1536),
-  height = ref(2048),
+const focal = ref(settings.focal),
+  background = ref(settings.background),
+  exposure = ref(settings.exposure),
+  grid = ref(settings.grid),
+  axes = ref(settings.axes),
+  transparent = ref(settings.transparent);
+const width = ref(settings.width),
+  height = ref(settings.height),
   viewportArea = ref<HTMLElement>(),
   area = reactive({ width: 500, height: 700 });
 let areaObserver: ResizeObserver | undefined;
@@ -54,8 +57,8 @@ const photoInput = ref<HTMLInputElement>(),
   photoImage = ref<HTMLImageElement>(),
   face = ref<FaceResult>(),
   overlay = ref(false),
-  opacity = ref(0.35),
-  showPoints = ref(true),
+  opacity = ref(settings.opacity),
+  showPoints = ref(settings.showPoints),
   faceStatus = ref("导入单人照片，识别面部朝向。"),
   calibrated = ref(false);
 let calibration: Calibration | undefined;
@@ -119,6 +122,10 @@ async function importModel(e: Event) {
 function syncCamera() {
   if (viewer) focal.value = Number(viewer.camera.getFocalLength().toFixed(1));
 }
+function setFocal(value: number) {
+  focal.value = Math.min(200, Math.max(15, Number(value) || 61));
+  viewer?.setFocal(focal.value);
+}
 function syncPose() {
   const a = new Euler().setFromQuaternion(viewer!.pivot.quaternion, "YXZ");
   const deg = (n: number) => Number(MathUtils.radToDeg(n).toFixed(1));
@@ -164,6 +171,7 @@ async function match() {
     requestAnimationFrame(() => requestAnimationFrame(r)),
   );
   try {
+    const currentCamera = viewer!.pose().camera;
     const target = await detectFace(photoImage.value);
     face.value = target;
     faceStatus.value = "已检测 478 个关键点，正在匹配…";
@@ -171,7 +179,7 @@ async function match() {
       calibration = await calibrate(viewer!, true);
       calibrated.value = true;
     }
-    viewer!.restore(matchedPose(calibration, target));
+    viewer!.restore(matchedPose(calibration, target, currentCamera));
     syncPose();
     faceStatus.value = "姿态已匹配 · 可继续手动微调";
     message.value = "已应用初步朝向；请按照片微调角度、缩放和平移。";
@@ -286,9 +294,45 @@ watch([background, exposure, grid, axes], () =>
     axes.value,
   ),
 );
+watch(
+  [
+    focal,
+    background,
+    exposure,
+    grid,
+    axes,
+    transparent,
+    width,
+    height,
+    opacity,
+    showPoints,
+  ],
+  () => {
+    writeSettings({
+      focal: focal.value,
+      background: background.value,
+      exposure: exposure.value,
+      grid: grid.value,
+      axes: axes.value,
+      transparent: transparent.value,
+      width: width.value,
+      height: height.value,
+      opacity: opacity.value,
+      showPoints: showPoints.value,
+    });
+  },
+  { flush: "sync" },
+);
 onMounted(async () => {
   try {
     viewer = new Viewer(host.value!);
+    viewer.setFocal(focal.value);
+    viewer.setAppearance(
+      background.value,
+      exposure.value,
+      grid.value,
+      axes.value,
+    );
     syncCamera();
     await builtin("low");
   } catch (e) {
@@ -322,7 +366,7 @@ onBeforeUnmount(() => {
           <strong>RINA <span>3D POSER</span></strong
           ><small>让每一个视角，都恰到好处。</small>
         </div>
-        <span class="version">V0.2</span>
+        <span class="version">V0.2.1</span>
       </div>
       <div class="header-actions">
         <button :disabled="!ready" @click="poseInput?.click()">载入姿态</button
@@ -509,17 +553,27 @@ onBeforeUnmount(() => {
               >{{ f.label }}
               <span class="axis" :class="f.key">{{ f.axis }}</span></label
             >
-            <div class="number-unit">
-              <input
-                :id="f.key"
-                v-model.number="angles[f.key]"
-                :aria-label="f.label"
+            <div class="angle-actions">
+              <button
+                class="axis-reset"
+                :aria-label="f.axis + '轴归零'"
                 :disabled="!ready"
-                type="number"
-                :min="f.min"
-                :max="f.max"
-                step="1"
-              />°
+                @click="angles[f.key] = 0"
+              >
+                归零
+              </button>
+              <div class="number-unit">
+                <input
+                  :id="f.key"
+                  v-model.number="angles[f.key]"
+                  :aria-label="f.label"
+                  :disabled="!ready"
+                  type="number"
+                  :min="f.min"
+                  :max="f.max"
+                  step="1"
+                />°
+              </div>
             </div>
           </div>
           <input
@@ -542,12 +596,9 @@ onBeforeUnmount(() => {
           <div class="number-unit">
             <input
               id="focal"
+              :disabled="busy"
               v-model.number="focal"
-              @change="
-                viewer?.setFocal(
-                  Math.min(200, Math.max(15, Number(focal) || 61)),
-                )
-              "
+              @change="setFocal(focal)"
               type="number"
               min="15"
               max="200"
@@ -556,12 +607,25 @@ onBeforeUnmount(() => {
         </div>
         <input
           v-model.number="focal"
-          @input="viewer?.setFocal(Number(focal))"
+          @input="setFocal(focal)"
           aria-label="焦距滑块"
+          :disabled="busy"
           type="range"
           min="15"
           max="200"
         />
+        <div class="focal-presets" role="group" aria-label="经典焦段">
+          <button
+            v-for="mm in focalPresets"
+            :key="mm"
+            :aria-label="mm + 'mm'"
+            :disabled="busy"
+            :aria-pressed="Math.abs(focal - mm) < 0.05"
+            @click="setFocal(mm)"
+          >
+            {{ mm }}<small>mm</small>
+          </button>
+        </div>
         <div class="roll-buttons">
           <span>相机侧倾</span
           ><button :disabled="!ready" @click="viewer?.rollCamera(-5)">
