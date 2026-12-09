@@ -11,8 +11,9 @@
 - 两个版本已实现；V0.1 的浏览器和 Electron 生产模式测试通过后才开始 V0.2。
 - V0.2 浏览器实际 WASM 推理、两组已知姿态回归、本地离线测试通过；Electron 生产推理和 PNG 保存通过，另验证了一张用户本地写真照片的检测流程。
 - 类型检查与生产构建通过。生产资源已生成在 `dist`。双击 `Start 3D Poser.cmd` 或运行 `npm start`。
-- 没有独立安装包；当前为源码和已构建的本地 Electron 应用。目录原先没有 Git 仓库，未创建提交。
+- 没有独立安装包；当前为源码和已构建的本地 Electron 应用。2026-12-09 已初始化 Git，并按用户要求推送至 `https://github.com/glisteningly/3d-poser` 的 `main` 分支。
 - 所有模型保持原样。截图与报告在 `test-results`，不会进入版本控制。
+- GLB、WASM 与检测模型共 6 个文件由 Git LFS 管理；新克隆需要安装 Git LFS 并获取对象。`node_modules`、`dist` 和测试输出不纳入仓库。
 
 ## 技术决策和限制
 
