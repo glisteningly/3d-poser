@@ -2,7 +2,11 @@ import { _electron } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
-const app = await _electron.launch({ args: ["."] });
+await fs.mkdir("test-results", { recursive: true });
+const profile = await fs.mkdtemp(path.resolve("test-results/desktop-models-"));
+const app = await _electron.launch({
+  args: [".", "--user-data-dir=" + profile],
+});
 const report = [];
 try {
   const page = await app.firstWindow();
@@ -27,6 +31,17 @@ try {
     .waitFor({ timeout: 90000 });
   assert.equal(await page.locator(".photo-preview circle").count(), 478);
   report.push("Electron 本地 WASM 推理、自动模型校准与姿态匹配");
+  await page
+    .getByRole("button", { name: "Rina · 高清模型", exact: false })
+    .click();
+  await page
+    .locator(".notice")
+    .filter({ hasText: "模型已就绪" })
+    .waitFor({ timeout: 90000 });
+  assert.ok(
+    (await page.locator(".filename").textContent()).includes("Rina_V2.glb"),
+  );
+  report.push("Electron V2 高清模型加载、切换与渲染");
   await app.evaluate(({ session }, dest) => {
     globalThis.__rinaDownload = new Promise((resolve) => {
       session.defaultSession.once("will-download", (_event, item) => {

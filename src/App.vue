@@ -9,6 +9,7 @@ import {
 } from "vue";
 import { Euler, MathUtils } from "three";
 import { Viewer } from "./viewer";
+import { builtinModels, type BuiltinModel } from "./models";
 import { readSettings, writeSettings } from "./settings";
 const settings = readSettings();
 const focalPresets = [24, 35, 50, 85, 135];
@@ -103,9 +104,10 @@ async function load(url: string, name: string) {
     loading.value = false;
   }
 }
-function builtin(kind: string) {
+function builtin(kind: BuiltinModel) {
   const root = location.protocol === "rina:" ? "rina://models/" : "/models/";
-  return load(root + `Rina_${kind}.glb`, `Rina_${kind}.glb`);
+  const name = builtinModels[kind].file;
+  return load(root + name, name);
 }
 async function importModel(e: Event) {
   const input = e.target as HTMLInputElement;
@@ -366,7 +368,7 @@ onBeforeUnmount(() => {
           <strong>RINA <span>3D POSER</span></strong
           ><small>让每一个视角，都恰到好处。</small>
         </div>
-        <span class="version">V0.2.1</span>
+        <span class="version">V0.2.2</span>
       </div>
       <div class="header-actions">
         <button :disabled="!ready" @click="poseInput?.click()">载入姿态</button
@@ -385,22 +387,32 @@ onBeforeUnmount(() => {
         <p class="muted">从模型开始，找到你需要的角度。</p>
         <button
           class="model-card"
-          :class="{ selected: modelName === 'Rina_low.glb' }"
+          :class="{ selected: modelName === builtinModels.low.file }"
           :disabled="loading || busy"
           @click="builtin('low')"
         >
           <span class="model-icon">◇</span
-          ><span><b>Rina · 轻量模型</b><small>9.6 MB · 快速预览</small></span
+          ><span
+            ><b>Rina · 轻量模型</b
+            ><small
+              >{{ builtinModels.low.version }} · {{ builtinModels.low.size }} ·
+              快速预览</small
+            ></span
           ><i>↗</i>
         </button>
         <button
           class="model-card"
-          :class="{ selected: modelName === 'Rina_high.glb' }"
+          :class="{ selected: modelName === builtinModels.high.file }"
           :disabled="loading || busy"
           @click="builtin('high')"
         >
           <span class="model-icon">◈</span
-          ><span><b>Rina · 高清模型</b><small>92 MB · 细节输出</small></span
+          ><span
+            ><b>Rina · 高清模型</b
+            ><small
+              >{{ builtinModels.high.version }} ·
+              {{ builtinModels.high.size }} · 细节输出</small
+            ></span
           ><i>↗</i>
         </button>
         <button

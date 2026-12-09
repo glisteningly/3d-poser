@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { createReadStream } from "node:fs";
 import { resolve } from "node:path";
+import { builtinModels } from "./src/models";
 export default defineConfig({
   plugins: [
     vue(),
@@ -12,7 +13,9 @@ export default defineConfig({
           const name = decodeURIComponent((req.url || "").split("?")[0]).slice(
             1,
           );
-          if (!["Rina_low.glb", "Rina_high.glb"].includes(name)) {
+          if (
+            !Object.values(builtinModels).some((model) => model.file === name)
+          ) {
             res.statusCode = 404;
             res.end();
             return;

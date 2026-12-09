@@ -33,7 +33,7 @@ try {
   await page.screenshot({ path: "test-results/v1-low.png" });
   pass("低模加载与 WebGL 渲染");
   const original = await pose();
-  assert.equal(original.model, "Rina_low.glb");
+  assert.equal(original.model, "Rina_V2_low.glb");
   await page.getByLabel("左右转头", { exact: true }).fill("37");
   await page.getByLabel("抬头 / 低头", { exact: true }).fill("-19");
   await page.getByLabel("侧倾", { exact: true }).fill("26");
@@ -94,10 +94,10 @@ try {
     .getByRole("status")
     .filter({ hasText: "模型已就绪" })
     .waitFor({ timeout: 90000 });
-  assert.equal((await pose()).model, "Rina_high.glb");
+  assert.equal((await pose()).model, "Rina_V2.glb");
   await page.getByRole("button", { name: "3:4", exact: true }).click();
   await page.screenshot({ path: "test-results/v1-high.png" });
-  pass("92 MB 高模切换与渲染");
+  pass("V2 高清模型切换与渲染");
   await page.getByLabel("截图宽度", { exact: true }).fill("9000");
   await page.getByRole("button", { name: "导出 PNG ↗", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "截图尺寸须" }).waitFor();
@@ -108,7 +108,7 @@ try {
     buffer: Buffer.from("invalid"),
   });
   await page.locator(".notice.error").waitFor();
-  assert.equal((await pose()).model, "Rina_high.glb");
+  assert.equal((await pose()).model, "Rina_V2.glb");
   pass("损坏 GLB 报错并保留已加载模型");
   assert.deepEqual(errors, []);
   pass("无未捕获 JavaScript 异常");
