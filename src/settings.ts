@@ -1,6 +1,7 @@
 export const SETTINGS_KEY = "rina-poser.preferences.v1";
 export const defaults = {
   focal: 61,
+  linkComposition: false,
   background: "#202630",
   exposure: 1,
   grid: true,
@@ -17,7 +18,13 @@ export function readSettings(): Settings {
   try {
     const value = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     if (!value || typeof value !== "object") return result;
-    for (const key of ["grid", "axes", "transparent", "showPoints"] as const)
+    for (const key of [
+      "grid",
+      "axes",
+      "transparent",
+      "showPoints",
+      "linkComposition",
+    ] as const)
       if (typeof value[key] === "boolean") result[key] = value[key];
     if (
       typeof value.background === "string" &&

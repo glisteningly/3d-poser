@@ -1,4 +1,12 @@
-const { app, BrowserWindow, protocol, net } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  protocol,
+  net,
+  dialog,
+  ipcMain,
+} = require("electron");
+const fs = require("node:fs/promises");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 protocol.registerSchemesAsPrivileged([
@@ -13,6 +21,53 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 let mainWindow;
+let exportDirectory;
+function checkExportCaller(event) {
+  if (
+    event.sender !== mainWindow?.webContents ||
+    event.senderFrame !== event.sender.mainFrame
+  )
+    throw Error("Invalid export caller");
+}
+ipcMain.handle("exports:open", async (event) => {
+  checkExportCaller(event);
+  exportDirectory = undefined;
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ["openDirectory", "createDirectory"],
+  });
+  if (result.canceled) return false;
+  exportDirectory = result.filePaths[0];
+  return true;
+});
+ipcMain.handle("exports:write", async (event, name, bytes) => {
+  checkExportCaller(event);
+  if (
+    !exportDirectory ||
+    typeof name !== "string" ||
+    !/^Rina_[a-zA-Z0-9_-]{1,115}\.(png|json)$/.test(name) ||
+    !(bytes instanceof ArrayBuffer) ||
+    bytes.byteLength > 140_000_000
+  )
+    throw Error("无效的导出文件");
+  const destination = path.join(exportDirectory, name);
+  let file;
+  try {
+    file = await fs.open(destination, "wx");
+    await file.writeFile(Buffer.from(bytes));
+    await file.close();
+  } catch (error) {
+    if (file) {
+      await file.close().catch(() => {});
+      await fs.unlink(destination).catch(() => {});
+    }
+    if (error.code === "EEXIST") throw Error("目标文件已存在：" + name);
+    throw error;
+  }
+});
+ipcMain.handle("exports:close", (event) => {
+  checkExportCaller(event);
+  exportDirectory = undefined;
+});
 function showMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
@@ -45,6 +100,7 @@ if (!app.requestSingleInstanceLock()) {
         backgroundColor: "#14171c",
         autoHideMenuBar: true,
         webPreferences: {
+          preload: path.join(__dirname, "preload.cjs"),
           contextIsolation: true,
           nodeIntegration: false,
           sandbox: true,
@@ -53,6 +109,7 @@ if (!app.requestSingleInstanceLock()) {
       mainWindow = win;
       win.once("ready-to-show", showMainWindow);
       win.on("closed", () => {
+        exportDirectory = undefined;
         mainWindow = undefined;
       });
       win.webContents.on("did-fail-load", (_event, code, description) => {

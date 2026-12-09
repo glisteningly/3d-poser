@@ -95,10 +95,13 @@ export async function calibrate(
       viewer.setRotation(0, 0, 0);
       viewer.camera.fov = 32;
       viewer.camera.updateProjectionMatrix();
-      viewer.resetCamera();
+      // Keep the established calibration view independent of the display preset.
+      viewer.resetCamera(0);
     }
     const pose = viewer.pose();
-    const image = await imageFromBlob(await viewer.capture(900, 1200, false));
+    const image = await imageFromBlob(
+      await viewer.capture(900, 1200, false, { preserveFov: true }),
+    );
     return { face: await detectFace(image), pose };
   } finally {
     viewer.restore(saved);

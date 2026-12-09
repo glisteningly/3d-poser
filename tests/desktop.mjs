@@ -16,7 +16,8 @@ try {
     .getByRole("status")
     .filter({ hasText: "模型已就绪" })
     .waitFor({ timeout: 90000 });
-  report.push("Electron 生产构建、rina 协议与低模加载");
+  assert.match(await page.locator(".filename").textContent(), /Rina_V2\.glb/);
+  report.push("Electron 生产构建通过 rina 协议默认加载高清模型");
   await page
     .locator('input[type=file][accept^="image/"]')
     .setInputFiles("test-results/v2-target-left.png");
@@ -31,17 +32,6 @@ try {
     .waitFor({ timeout: 90000 });
   assert.equal(await page.locator(".photo-preview circle").count(), 478);
   report.push("Electron 本地 WASM 推理、自动模型校准与姿态匹配");
-  await page
-    .getByRole("button", { name: "Rina · 高清模型", exact: false })
-    .click();
-  await page
-    .locator(".notice")
-    .filter({ hasText: "模型已就绪" })
-    .waitFor({ timeout: 90000 });
-  assert.ok(
-    (await page.locator(".filename").textContent()).includes("Rina_V2.glb"),
-  );
-  report.push("Electron V2 高清模型加载、切换与渲染");
   await app.evaluate(({ session }, dest) => {
     globalThis.__rinaDownload = new Promise((resolve) => {
       session.defaultSession.once("will-download", (_event, item) => {
@@ -84,6 +74,18 @@ try {
   }
   await page.locator(".left-panel").evaluate((el) => el.scrollTo(0, 0));
   await page.screenshot({ path: "test-results/desktop-final.png" });
+  await page
+    .locator('input[type=file][accept=".glb"]')
+    .setInputFiles("model/Rina_V2_low.glb");
+  await page
+    .locator(".notice")
+    .filter({ hasText: "模型已就绪" })
+    .waitFor({ timeout: 90000 });
+  assert.match(
+    await page.locator(".filename").textContent(),
+    /Rina_V2_low\.glb/,
+  );
+  report.push("Electron 通过文件选择器手动导入低模");
   assert.deepEqual(errors, []);
   await fs.writeFile(
     "test-results/desktop-report.json",

@@ -281,12 +281,98 @@ h2 {
   margin-right: 7px;
 }
 .viewport-area {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+}
+.pick-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  border: 0;
+  cursor: crosshair;
+}
+.crop-frame {
+  position: absolute;
+  z-index: 2;
+  border: 1px dashed #abe5cb;
+  box-shadow: 0 0 0 100vmax #0005;
+  pointer-events: none;
+}
+.reference-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: auto;
+  padding: 14px;
+  background: #181e26;
+  border: 1px solid #39424e;
+  border-radius: 4px;
+  container-type: inline-size;
+}
+.reference-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+}
+.reference-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.reference-grid article {
+  min-width: 0;
+  font-size: 11px;
+}
+.reference-grid img {
+  display: block;
+  width: 100%;
+  object-fit: contain;
+  background: #14171c;
+}
+.focal-comparison img {
+  max-height: 290px;
+}
+@container (min-width: 680px) {
+  .focal-comparison {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.reference-image {
+  position: relative;
+  overflow: hidden;
+  background: #14171c;
+}
+.reference-image img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.comparison-vectors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: #aeecd2;
+  stroke: #aeecd2;
+  stroke-width: 2;
+}
+.comparison-vectors .center-marker {
+  fill: #ffcc80;
+}
+.focal-options,
+.size-presets {
+  flex-wrap: wrap;
 }
 .stage {
   position: relative;
@@ -403,6 +489,9 @@ h2 {
   font-size: 10px;
   padding: 0;
   margin-left: auto;
+}
+.undo-adjustment {
+  margin-top: 8px;
 }
 .roll-buttons {
   display: flex;
