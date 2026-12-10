@@ -1,6 +1,6 @@
 # Web 与 Electron 双入口
 
-版本：V0.5.0，2026-12-10。
+版本：V0.5.1，2026-12-10。
 
 ## 共用与差异
 
@@ -40,10 +40,14 @@ Web 构建会检查 GLB 文件头，并复制真实模型文件。新克隆请�
 
 流程为：检出代码及 LFS 实体 → 安装 npm 依赖（跳过 Electron 二进制下载）→ 准备本地 WASM 与检测资源 → `build:web` → 上传 `dist-web/` → 部署 Pages。
 
-站点默认地址：https://glisteningly.github.io/3d-poser/ 。网站产物中包含两个内置模型，但浏览器只在启动时请求低模，高清约 214 MB，仅在切换时请求。GitHub Pages 流量和配额以其官方规则为准。
+站点默认地址：https://glisteningly.github.io/3d-poser/ 。网站产物中包含两个内置模型，但浏览器只在启动时请求低模，高清约 137.3 MB，仅在切换时请求。GitHub Pages 流量和配额以其官方规则为准。
 
 ## 验证
 
 `npm run test:web` 使用一个只有静态文件服务的 `/3d-poser/` 路径验证生产产物，不依赖 Vite 开发服务器或 SPA 路由回退。覆盖默认低模、参数恢复、截图、实际 WASM 检测、标定和精细候选、ZIP 内容、部分取消导出以及按需高清加载。
+
+`npm run test:ui` 额外验证常见笔记本与桌面尺寸（100% 缩放）、无页面溢出、照片拖入状态与格式校验、关键点预览比例以及 Electron 小窗口拖入。
+
+V3 高低模均带彩色贴图；新文件内容指纹不同，旧 V2 标定不会套用到 V3，需要重新标定或导入对应 V3 标定。
 
 原有 `test:v1`、`test:v2`、`test:v03`、`test:settings`、`test:desktop` 和 `test:refinement` 继续覆盖共用功能与原生能力。Web 导出增加的 ZIP 库为 fflate（MIT）。

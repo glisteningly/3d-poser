@@ -54,7 +54,7 @@ try {
   await ready(page);
   const eyeLevel = await readPose(page);
   verify(
-    near(eyeLevel.camera.position[1], 0.368) &&
+    near(eyeLevel.camera.position[1], 0.357) &&
       near(distance(eyeLevel), 4.2) &&
       eyeLevel.camera.target.every((n) => n === 0) &&
       eyeLevel.rotation[3] === 1,
@@ -185,7 +185,7 @@ try {
   });
   await page
     .locator("#anchor-test-model")
-    .setInputFiles("model/Rina_V2_low.glb");
+    .setInputFiles("model/Rina_V3_low.glb");
   const anchorAccuracy = await page.evaluate(async () => {
     const { Viewer } = await import("/src/viewer.ts");
     const { detectFace, imageFromBlob } = await import("/src/face.ts");

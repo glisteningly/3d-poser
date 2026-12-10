@@ -138,7 +138,15 @@ try {
       .filter({ hasText: "姿态已匹配" })
       .waitFor({ timeout: 90000 });
     const after = await assertLens(mm);
-    assert.deepEqual(after.camera, before.camera);
+    assert.equal(after.camera.fov, before.camera.fov);
+    // Restoring the camera normalizes its up vector; allow floating-point noise.
+    for (const key of ["position", "up", "target"])
+      assert.ok(
+        after.camera[key].every(
+          (value, i) => Math.abs(value - before.camera[key][i]) < 1e-12,
+        ),
+        `Matching changed camera ${key}`,
+      );
   }
   checks.push("首次校准和复用基准匹配均保留 85/35 mm 及全部相机参数");
   await page.screenshot({ path: "test-results/v021-settings.png" });

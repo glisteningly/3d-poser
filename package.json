@@ -1,6 +1,6 @@
 {
   "name": "rina-3d-poser",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -22,7 +22,8 @@
     "start:electron": "node scripts/start.mjs",
     "preview:web": "vite preview --mode web --host 127.0.0.1 --port 4173 --strictPort",
     "start:web": "vite preview --mode web --host 127.0.0.1 --port 4173 --strictPort --open",
-    "test:web": "node tests/web.mjs"
+    "test:web": "node tests/web.mjs",
+    "test:ui": "node tests/ui.mjs"
   },
   "main": "electron/main.cjs",
   "dependencies": {

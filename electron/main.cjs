@@ -5,6 +5,7 @@ const {
   net,
   dialog,
   ipcMain,
+  screen,
 } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -164,12 +165,13 @@ if (!app.requestSingleInstanceLock()) {
       return net.fetch(pathToFileURL(target).toString());
     });
     function open() {
+      const available = screen.getPrimaryDisplay().workAreaSize;
       const win = new BrowserWindow({
         show: false,
-        width: 1500,
-        height: 980,
-        minWidth: 1080,
-        minHeight: 740,
+        width: Math.min(1500, available.width),
+        height: Math.min(980, available.height),
+        minWidth: Math.min(800, available.width),
+        minHeight: Math.min(480, available.height),
         backgroundColor: "#14171c",
         autoHideMenuBar: true,
         webPreferences: {

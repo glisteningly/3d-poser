@@ -18,7 +18,7 @@ try {
     .waitFor({ timeout: 90000 });
   assert.match(
     await page.locator(".filename").textContent(),
-    /Rina_V2_low\.glb/,
+    /Rina_V3_low\.glb/,
   );
   report.push("Electron 生产构建通过 rina 协议默认加载低模");
   await page
@@ -79,14 +79,14 @@ try {
   await page.screenshot({ path: "test-results/desktop-final.png" });
   await page
     .locator('input[type=file][accept=".glb"]')
-    .setInputFiles("model/Rina_V2_low.glb");
+    .setInputFiles("model/Rina_V3_low.glb");
   await page
     .locator(".notice")
     .filter({ hasText: "模型已就绪" })
     .waitFor({ timeout: 90000 });
   assert.match(
     await page.locator(".filename").textContent(),
-    /Rina_V2_low\.glb/,
+    /Rina_V3_low\.glb/,
   );
   report.push("Electron 通过文件选择器手动导入低模");
   assert.deepEqual(errors, []);

@@ -91,12 +91,12 @@ try {
   await fs.mkdir("test-results", { recursive: true });
   await page.goto(url);
   await ready();
-  assert.match(await page.locator(".filename").innerText(), /Rina_V2_low\.glb/);
+  assert.match(await page.locator(".filename").innerText(), /Rina_V3_low\.glb/);
   assert.equal(await page.evaluate(() => !!window.rinaExports), false);
   assert.ok(
-    requests.some((u) => u.endsWith(prefix + "models/Rina_V2_low.glb")),
+    requests.some((u) => u.endsWith(prefix + "models/Rina_V3_low.glb")),
   );
-  assert.ok(!requests.some((u) => u.endsWith("/Rina_V2.glb")));
+  assert.ok(!requests.some((u) => u.endsWith("/Rina_V3_high.glb")));
   pass("真实静态子路径部署默认低模，不预加载高清模型");
   await page.locator("#background").fill("#34495e");
   await button("85mm").click();
@@ -189,7 +189,7 @@ try {
   assert.ok(
     metadata.every(
       (m) =>
-        m.model === "Rina_V2_low.glb" &&
+        m.model === "Rina_V3_low.glb" &&
         m.frame.width === 480 &&
         m.frame.height === 640,
     ),
@@ -222,7 +222,7 @@ try {
     .getByRole("button", { name: "Rina · 高清模型", exact: false })
     .click();
   await ready();
-  assert.match(await page.locator(".filename").innerText(), /Rina_V2\.glb/);
+  assert.match(await page.locator(".filename").innerText(), /Rina_V3_high\.glb/);
   pass("高清模型可按需加载");
   assert.deepEqual(errors, []);
   assert.deepEqual(badResponses, []);

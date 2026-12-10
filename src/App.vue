@@ -86,6 +86,8 @@ const photoInput = ref<HTMLInputElement>(),
   showPoints = ref(settings.showPoints),
   faceStatus = ref("导入单人照片，识别面部朝向。"),
   calibrated = ref(false);
+const photoDragging = ref(false);
+let photoDragDepth = 0;
 let calibration: Calibration | undefined;
 const distance = ref(defaultDistance),
   fov = ref({ horizontal: 0, vertical: 0 });
@@ -791,14 +793,46 @@ function syncPose() {
 async function importPhoto(e: Event) {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
-  if (!file) return;
+  input.value = "";
+  if (file) await loadPhoto(file);
+}
+function photoDragEnter(event: DragEvent) {
+  if (!ready.value || !event.dataTransfer?.types.includes("Files")) return;
+  photoDragDepth++;
+  photoDragging.value = true;
+}
+function photoDragLeave() {
+  photoDragDepth = Math.max(0, photoDragDepth - 1);
+  if (!photoDragDepth) photoDragging.value = false;
+}
+function photoDragOver(event: DragEvent) {
+  if (event.dataTransfer)
+    event.dataTransfer.dropEffect = ready.value ? "copy" : "none";
+}
+async function dropPhoto(event: DragEvent) {
+  photoDragDepth = 0;
+  photoDragging.value = false;
+  if (!ready.value) return;
+  const files = event.dataTransfer?.files;
+  if (!files?.length) return;
+  if (files.length !== 1) {
+    clear();
+    fail(Error("请每次拖入一张参考照片"));
+    return;
+  }
+  await loadPhoto(files[0]);
+}
+async function loadPhoto(file: File) {
+  if (!ready.value) return;
   clear();
-  face.value = undefined;
-  compareMode.value = undefined;
-  zoomPhoto.value = 1;
-  photoCenter.value = { x: 0.5, y: 0.5 };
+  busy.value = true;
   faceStatus.value = "正在读取照片…";
   try {
+    if (
+      !["image/png", "image/jpeg", "image/webp"].includes(file.type) &&
+      !(file.type === "" && /\.(png|jpe?g|webp)$/i.test(file.name))
+    )
+      throw Error("请使用 PNG、JPEG 或 WebP 图片");
     if (file.size > 40 * 1024 * 1024) throw Error("请使用小于 40 MB 的照片");
     const url = URL.createObjectURL(file);
     const image = new Image();
@@ -813,12 +847,18 @@ async function importPhoto(e: Event) {
     photoUrl.value = url;
     photoName.value = file.name;
     photoImage.value = image;
+    face.value = undefined;
+    compareMode.value = undefined;
+    zoomPhoto.value = 1;
+    photoCenter.value = { x: 0.5, y: 0.5 };
     faceStatus.value = "照片已载入，点击自动匹配。";
   } catch (e) {
     fail(e);
-    faceStatus.value = "图片读取失败";
+    faceStatus.value = photoImage.value
+      ? "图片读取失败，已保留原参考照片。"
+      : "图片读取失败";
   } finally {
-    input.value = "";
+    busy.value = false;
   }
 }
 async function match() {
@@ -1100,7 +1140,7 @@ onBeforeUnmount(() => {
           <strong>RINA <span>3D POSER</span></strong
           ><small>让每一个视角，都恰到好处。</small>
         </div>
-        <span class="version">V0.5.0 · {{ desktop ? "桌面版" : "Web" }}</span>
+        <span class="version">V0.5.1 · {{ desktop ? "桌面版" : "Web" }}</span>
       </div>
       <div class="header-actions">
         <button :disabled="!ready" @click="poseInput?.click()">载入姿态</button
@@ -1160,29 +1200,50 @@ onBeforeUnmount(() => {
           <h2>照片匹配</h2>
           <span class="local-badge">本地运行</span>
         </div>
-        <button
-          class="import-button"
-          :disabled="!ready"
-          @click="photoInput?.click()"
+        <div
+          class="photo-dropzone"
+          :class="{ 'drag-over': photoDragging }"
+          role="group"
+          aria-label="参考照片导入区域"
+          :aria-disabled="!ready"
+          @dragenter.prevent.stop="photoDragEnter"
+          @dragover.prevent.stop="photoDragOver"
+          @dragleave.prevent.stop="photoDragLeave"
+          @drop.prevent.stop="dropPhoto"
         >
-          ＋ 导入参考照片
-        </button>
-        <div v-if="photoUrl" class="photo-preview">
-          <img :src="photoUrl" alt="目标参考照片" /><svg
-            v-if="face && showPoints"
-            viewBox="0 0 1 1"
-            preserveAspectRatio="none"
+          <button
+            class="import-button"
+            :disabled="!ready"
+            @click="photoInput?.click()"
           >
-            <circle
-              v-for="(p, i) in face.points"
-              :key="i"
-              :cx="p.x"
-              :cy="p.y"
-              r="0.0025"
-            />
-          </svg>
+            {{ photoDragging ? "松开以导入图片" : "＋ 导入参考照片" }}
+            <small>或将 PNG / JPG / WebP 拖到这里</small>
+          </button>
+          <div
+            v-if="photoUrl"
+            class="photo-preview"
+            :style="{
+              '--photo-aspect': photoImage
+                ? photoImage.naturalWidth / photoImage.naturalHeight
+                : 1,
+            }"
+          >
+            <img :src="photoUrl" alt="目标参考照片" draggable="false" /><svg
+              v-if="face && showPoints"
+              viewBox="0 0 1 1"
+              preserveAspectRatio="none"
+            >
+              <circle
+                v-for="(p, i) in face.points"
+                :key="i"
+                :cx="p.x"
+                :cy="p.y"
+                r="0.0025"
+              />
+            </svg>
+          </div>
+          <div v-if="photoUrl" class="photo-filename">{{ photoName }}</div>
         </div>
-        <div v-if="photoUrl" class="photo-filename">{{ photoName }}</div>
         <p class="face-status" role="status" data-testid="face-status">
           {{ faceStatus }}
         </p>
@@ -1240,14 +1301,14 @@ onBeforeUnmount(() => {
           ><button :disabled="!ready" @click="preset(90)">左侧</button
           ><button :disabled="!ready" @click="preset(-90)">右侧</button>
         </div>
-        <div class="help">
-          <span class="eyebrow">操作提示</span>
+        <details class="help">
+          <summary class="eyebrow">操作提示</summary>
           <p>
             左键拖动 · 自由环绕<br />右键拖动 · 平移画面<br />滚轮 · 拉近 / 拉远
           </p>
           <p>在侧倾滑块中调整 Z 轴，或拖动视口边缘进行自由倾斜。</p>
           <small>模型整体旋转；不改变骨骼或表情。</small>
-        </div>
+        </details>
       </aside>
       <section class="workspace">
         <div class="workspace-toolbar">

@@ -239,7 +239,7 @@ try {
   pass("更换照片清除旧对应点，并支持手工修正照片点");
   await page
     .locator('input[type=file][accept=".glb"]')
-    .setInputFiles("model/Rina_V2_low.glb");
+    .setInputFiles("model/Rina_V3_low.glb");
   await ready();
   await open();
   assert.ok((await modal().innerText()).includes("尚未完成标定"));
