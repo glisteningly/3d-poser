@@ -8,6 +8,8 @@
 
 ## 当前状态
 
+- 2026-12-10：V0.5.0 增加独立 Web / Electron 构建与启动入口，两者默认低模、高清按需。Web 使用 ZIP 批量下载；Electron 原目录导出保留。详见 `docs/web-and-electron.md`。
+
 - 2026-12-10：已开发 V0.4.0 面部标定与可选精细匹配试用版，包含模型指纹隔离、13 点标记与修正、本地保存、固定焦距拟合、多焦段候选、确认应用、撤销及参数导出。说明见 `docs/face-calibration-and-refinement.md`。
 
 - V0.1～V0.4 的功能已实现；先前各版工作流保留，新增精细匹配为可选试用功能。
@@ -18,6 +20,15 @@
 - GLB、WASM 与检测模型共 6 个文件由 Git LFS 管理；新克隆需要安装 Git LFS 并获取对象。`node_modules`、`dist` 和测试输出不纳入仓库。
 
 ## 技术决策和限制
+
+### V0.5.0：双入口与默认低模
+
+- `src/models.ts` 同时维护高低模，App 模型来源支持 `low` / `high` / 导入 File；A/B、撤销、预览应用同步适配。
+- `src/platform.ts` 按环境解析模型 URL，Web 使用 Vite base，Electron 使用本机协议。Vite Web 构建复制真实 GLB 到 `dist-web/models`，保留独立 `dist` 桌面产物。
+- `src/web-export.ts` 用 fflate 流式存放 PNG/JSON 到 ZIP，取消时可输出已完成部分。PNG 不重复压缩，避免把所有原始 Blob 与重复压缩副本同时保留。
+- 增加 GitHub Pages 工作流，检出 LFS 实体后发布静态产物。依赖锁中的新增 fflate 地址使用公开 npm 仓库，完整性值已核对。
+- 现有低模文件的基础色为白色、仅带法线纹理；保持原素材，不自动修改或借用高模贴图。
+- 新增 `test:web` 验证真实静态子目录部署、低模首屏和按需高模、WASM、精细拟合、Web 存储及 ZIP/取消；原有浏览器与桌面测试同步更新默认模型预期。
 
 ### V0.4.0：面部标定与可选精细匹配
 

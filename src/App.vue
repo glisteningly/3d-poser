@@ -17,7 +17,9 @@ import {
   type FaceAnchor,
   type Pose,
 } from "./viewer";
-import { defaultModel } from "./models";
+import { builtinModels, type BuiltinModel } from "./models";
+import { modelUrl, desktop } from "./platform";
+import type { BrowserArchive } from "./web-export";
 import FaceRefinement from "./FaceRefinement.vue";
 import type { FitResult } from "./pose-fit";
 import { readSettings, writeSettings } from "./settings";
@@ -91,8 +93,8 @@ const anchor = ref<FaceAnchor>(),
   useAnchor = ref(false),
   picking = ref<number[][]>();
 let focalGesture: CameraFrame | undefined;
-type ModelSource = File | "high";
-let modelSource: ModelSource = "high";
+type ModelSource = File | BuiltinModel;
+let modelSource: ModelSource = "low";
 type RefinementRecord = {
   modelFingerprint: string;
   mode: FitResult["mode"];
@@ -216,7 +218,7 @@ async function load(url: string, name: string, source: ModelSource) {
       url,
       name,
       (p) => (progress.value = p),
-      source === "high" ? defaultModel.eyeHeight : 0,
+      typeof source === "string" ? builtinModels[source].eyeHeight : 0,
     );
     modelName.value = name;
     refinementRecord.value = undefined;
@@ -236,8 +238,11 @@ async function load(url: string, name: string, source: ModelSource) {
   }
 }
 function loadDefaultModel() {
-  const root = location.protocol === "rina:" ? "rina://models/" : "/models/";
-  return load(root + defaultModel.file, defaultModel.file, "high");
+  return loadBuiltinModel("low");
+}
+function loadBuiltinModel(kind: BuiltinModel) {
+  const model = builtinModels[kind];
+  return load(modelUrl(model.file), model.file, kind);
 }
 async function loadFile(file: File) {
   const url = URL.createObjectURL(file);
@@ -372,7 +377,7 @@ function changeDistance(value: number) {
 }
 async function restoreSnapshot(saved: Snapshot) {
   if (modelSource !== saved.source) {
-    if (saved.source === "high") await loadDefaultModel();
+    if (typeof saved.source === "string") await loadBuiltinModel(saved.source);
     else await loadFile(saved.source);
     if (modelSource !== saved.source) throw Error("无法恢复快照中的模型");
   }
@@ -633,7 +638,9 @@ function metadata(
           version: 1,
           model: modelName.value,
           modelVersion:
-            typeof modelSource === "string" ? defaultModel.version : null,
+            typeof modelSource === "string"
+              ? builtinModels[modelSource].version
+              : null,
           rotation: viewer!.pose().rotation,
           camera: {
             position: frame.position,
@@ -688,23 +695,28 @@ async function batchExport() {
   clear();
   let directory = false,
     completed = 0;
+  let archive: BrowserArchive | undefined,
+    failed = false;
+  const stamp = Date.now();
   const sheetItems: { image: ImageBitmap; label: string }[] = [];
   try {
     const values = focusSelection();
     if (exportBridge) {
       directory = await exportBridge.open();
       if (!directory) return;
+    } else {
+      const { BrowserArchive } = await import("./web-export");
+      archive = new BrowserArchive();
     }
     const write = async (blob: Blob, name: string) => {
       if (exportBridge)
         await exportBridge.write(name, await blob.arrayBuffer());
-      else save(blob, name);
+      else await archive!.add(blob, name);
     };
     const base = viewer!.frame(),
       w = Number(width.value),
       h = Number(height.value);
     const region = crop.value && pixelCrop(crop.value, w, h);
-    const stamp = Date.now();
     for (const [i, mm] of values.entries()) {
       if (cancelled.value) break;
       job.value = `正在导出 ${i + 1}/${values.length} · ${mm} mm`;
@@ -748,9 +760,20 @@ async function batchExport() {
       ? `已取消，保留已导出的 ${completed} 张 PNG`
       : `已导出 ${completed} 张 PNG`;
   } catch (e) {
+    failed = true;
     fail(e);
     message.value = `已保存 ${completed} 张 PNG`;
   } finally {
+    if (archive && completed > 0) {
+      try {
+        save(
+          archive.finish(),
+          `Rina_batch_${stamp}${cancelled.value || failed ? "_partial" : ""}.zip`,
+        );
+      } catch (e) {
+        fail(e);
+      }
+    }
     sheetItems.forEach((item) => item.image.close());
     if (directory) await exportBridge?.close().catch(fail);
     job.value = "";
@@ -1077,7 +1100,7 @@ onBeforeUnmount(() => {
           <strong>RINA <span>3D POSER</span></strong
           ><small>让每一个视角，都恰到好处。</small>
         </div>
-        <span class="version">V0.4.0</span>
+        <span class="version">V0.5.0 · {{ desktop ? "桌面版" : "Web" }}</span>
       </div>
       <div class="header-actions">
         <button :disabled="!ready" @click="poseInput?.click()">载入姿态</button
@@ -1096,15 +1119,31 @@ onBeforeUnmount(() => {
         <p class="muted">从模型开始，找到你需要的角度。</p>
         <button
           class="model-card"
-          :class="{ selected: modelSource === 'high' && modelName }"
+          :class="{ selected: modelSource === 'low' && modelName }"
           :disabled="loading || busy"
           @click="loadDefaultModel"
+        >
+          <span class="model-icon">◇</span
+          ><span
+            ><b>Rina · 轻量模型</b
+            ><small
+              >{{ builtinModels.low.version }} · {{ builtinModels.low.size }} ·
+              默认</small
+            ></span
+          ><i>↗</i>
+        </button>
+        <button
+          class="model-card"
+          :class="{ selected: modelSource === 'high' && modelName }"
+          :disabled="loading || busy"
+          @click="loadBuiltinModel('high')"
         >
           <span class="model-icon">◈</span
           ><span
             ><b>Rina · 高清模型</b
             ><small
-              >{{ defaultModel.version }} · {{ defaultModel.size }}</small
+              >{{ builtinModels.high.version }} ·
+              {{ builtinModels.high.size }} · 按需</small
             ></span
           ><i>↗</i>
         </button>
@@ -1795,6 +1834,10 @@ onBeforeUnmount(() => {
         <p class="tiny muted">导出不含界面、网格与坐标轴。</p>
         <div class="divider"></div>
         <h2>对照与批量输出</h2>
+        <p v-if="!desktop" class="tiny muted">
+          批量结果打包为一个 ZIP 下载，包含所选 PNG、JSON
+          和联系表。照片及计算留在本机。
+        </p>
         <button :disabled="!ready || !photoUrl" @click="showPhotoCompare">
           并排对照照片
         </button>

@@ -32,12 +32,12 @@ try {
     .waitFor({ timeout: 90000 });
   await page.screenshot({ path: "test-results/v1-high.png" });
   const original = await pose();
-  assert.equal(original.model, "Rina_V2.glb");
+  assert.equal(original.model, "Rina_V2_low.glb");
   assert.equal(
     await page.getByRole("button", { name: /轻量模型|低模/ }).count(),
-    0,
+    1,
   );
-  pass("默认加载高清模型并完成 WebGL 渲染");
+  pass("默认加载低模并完成 WebGL 渲染");
   await page.getByLabel("左右转头", { exact: true }).fill("37");
   await page.getByLabel("抬头 / 低头", { exact: true }).fill("-19");
   await page.getByLabel("侧倾", { exact: true }).fill("26");

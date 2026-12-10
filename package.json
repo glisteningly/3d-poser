@@ -1,12 +1,12 @@
 {
   "name": "rina-3d-poser",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:web": "vite --host 127.0.0.1",
-    "build": "vue-tsc --noEmit && vite build",
+    "build": "npm run build:electron && npm run build:web",
     "start": "node scripts/start.mjs",
     "test:v1": "node tests/v1.mjs",
     "test:v2": "node tests/v2.mjs",
@@ -15,11 +15,19 @@
     "prepare-assets": "node scripts/prepare-assets.mjs",
     "test:settings": "node tests/v021.mjs && node tests/preferences-desktop.mjs",
     "test:v03": "node tests/v03.mjs",
-    "test:refinement": "node tests/pose-fit.mjs && node tests/refinement.mjs"
+    "test:refinement": "node tests/pose-fit.mjs && node tests/refinement.mjs",
+    "dev:electron": "node scripts/dev.mjs",
+    "build:electron": "vue-tsc --noEmit && vite build --mode electron",
+    "build:web": "vue-tsc --noEmit && vite build --mode web",
+    "start:electron": "node scripts/start.mjs",
+    "preview:web": "vite preview --mode web --host 127.0.0.1 --port 4173 --strictPort",
+    "start:web": "vite preview --mode web --host 127.0.0.1 --port 4173 --strictPort --open",
+    "test:web": "node tests/web.mjs"
   },
   "main": "electron/main.cjs",
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.3.0",
+    "fflate": "^0.8.4",
     "three": "^0.182.0",
     "vue": "^3.5.0"
   },

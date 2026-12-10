@@ -58,7 +58,7 @@ try {
       near(distance(eyeLevel), 4.2) &&
       eyeLevel.camera.target.every((n) => n === 0) &&
       eyeLevel.rotation[3] === 1,
-    "高清模型默认机位与双眼同高，保留胸像构图和初始姿态",
+    "低模默认机位保留眼平高度、胸像构图和初始姿态",
   );
   await page.locator("#camera-distance").fill("5");
   await page.locator("#camera-distance").press("Tab");

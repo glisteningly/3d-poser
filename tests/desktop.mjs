@@ -16,8 +16,11 @@ try {
     .getByRole("status")
     .filter({ hasText: "模型已就绪" })
     .waitFor({ timeout: 90000 });
-  assert.match(await page.locator(".filename").textContent(), /Rina_V2\.glb/);
-  report.push("Electron 生产构建通过 rina 协议默认加载高清模型");
+  assert.match(
+    await page.locator(".filename").textContent(),
+    /Rina_V2_low\.glb/,
+  );
+  report.push("Electron 生产构建通过 rina 协议默认加载低模");
   await page
     .locator('input[type=file][accept^="image/"]')
     .setInputFiles("test-results/v2-target-left.png");

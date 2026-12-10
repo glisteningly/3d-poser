@@ -63,6 +63,10 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("http://127.0.0.1:5178");
   await ready();
+  await page
+    .getByRole("button", { name: "Rina · 高清模型", exact: false })
+    .click();
+  await ready();
   await fixture(24, -12, 18, "refinement-target-left.png");
   await fixture(-28, 9, -20, "refinement-target-right.png");
   await page
@@ -264,6 +268,10 @@ try {
     });
     page = await desktop.firstWindow();
     page.on("pageerror", (e) => errors.push(e.message));
+    await ready();
+    await page
+      .getByRole("button", { name: "Rina · 高清模型", exact: false })
+      .click();
     await ready();
   }
   await launch();

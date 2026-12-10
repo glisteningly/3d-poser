@@ -1,10 +1,21 @@
 # Rina · 3D Poser
 
-Electron + Vue 3 + TypeScript + Three.js + MediaPipe 的本地三维视角参考工具，支持姿态参考、构图对照、批量输出与可选精细匹配。
+Vue 3 + TypeScript + Three.js + MediaPipe 的三维视角参考工具，共享 Web / Electron 两个入口，支持姿态参考、构图对照、批量输出与可选精细匹配。
 
 ## 启动
 
-当前版本 **V0.4.0**，启动时默认加载 Rina V2 高清模型。背景颜色、曝光、焦距、构图联动、网格、坐标轴、输出尺寸、透明背景、关键点显隐及叠加透明度会保存在本机。模型姿态仍通过姿态文件显式保存。
+当前版本 **V0.5.0**，两个入口均默认加载约 10 MB 的 Rina V2 低模，高清模型按需切换。背景颜色、曝光、焦距、构图联动、网格、坐标轴、输出尺寸、透明背景、关键点显隐及叠加透明度会保存在本机。模型姿态仍通过姿态文件显式保存。
+
+| 入口 | 启动方式 | 地址 / 结果 |
+| --- | --- | --- |
+| Electron 桌面版 | 双击 `Start 3D Poser.cmd` 或 `npm run start:electron` | 独立桌面窗口；原来的 `npm start` 继续有效 |
+| 本机 Web 生产预览 | 双击 `Start Web Preview.cmd` 或 `npm run start:web` | 浏览器打开 `http://127.0.0.1:4173/3d-poser/` |
+| Web 开发模式 | `npm run dev:web` | `http://127.0.0.1:5173/` |
+| Electron 开发模式 | `npm run dev:electron` | 独立窗口，复用 Vite 热更新；原来的 `npm run dev` 继续有效 |
+
+`npm run build` 构建两个入口；`npm run build:electron` 仅构建 `dist/`，`npm run build:web` 仅构建 `dist-web/`。网页生产产物可独立部署，浏览器不需要 Node.js 或 Electron。Vite 预览服务用于本机检查，不作为正式服务器。
+
+在线 Demo 使用 GitHub Pages，目标地址为 https://glisteningly.github.io/3d-poser/ 。发布说明见 [docs/web-and-electron.md](docs/web-and-electron.md)。
 
 焦距支持点击 **24 / 35 / 50 / 85 / 135 mm** 切换；每个 X/Y/Z 角度旁新增独立“归零”，面板顶部的全部归零保留。
 
@@ -29,7 +40,7 @@ npm start
 
 ## V0.1：浏览、调整和导出
 
-- 默认载入 `model/Rina_V2.glb`（约 213.9 MB / 6,679,924 面）。轻量文件 `model/Rina_V2_low.glb`（约 10 MB / 37,377 面）和其他自包含 GLB 均可通过「导入其他 GLB」手动加载。点击「Rina · 高清模型」可切回默认模型。
+- 默认载入 `model/Rina_V2_low.glb`（约 10 MB / 37,377 面），可点击「Rina · 高清模型」按需载入 `model/Rina_V2.glb`（约 213.9 MB / 6,679,924 面），也可导入其他自包含 GLB。低模源文件仅含白色基础材质与法线纹理；彩色贴图在高清模型中。
 - 左键自由环绕，右键平移，滚轮缩放。自由环绕不锁定相机向上方向；三轴数字和滑块独立提供左右、俯仰、侧倾调整。相机另有 ±5° 侧倾按钮。
 - 标准视角预设仅改变模型角度；“重置视角”还会恢复相机位置、朝向和中心点。焦距保留，可以单独调整。
 - 调整焦距、曝光、背景颜色；按需开启辅助网格和坐标轴。
@@ -74,6 +85,10 @@ npm start
 
 ## 验证
 
+Web 模式的批量导出将所选 PNG、JSON 和联系表打包成一个 ZIP；取消时若已有完成结果，会下载带 `_partial` 后缀的部分结果包。Electron 仍向所选目录逐文件写入。两种模式都保留原相机和场景状态。
+
+Web 参数和标定保存在当前网站、当前浏览器中，与 Electron 用户数据相互独立；清除网站数据会影响这些记录，可通过 JSON 导出备份。照片和手动导入的 GLB 在浏览器内处理，当前没有上传接口或云端拟合服务。
+
 ```powershell
 npm run build
 npm run test:v1
@@ -82,6 +97,7 @@ npm run test:desktop
 npm run test:settings
 npm run test:v03
 npm run test:refinement
+npm run test:web
 ```
 
 浏览器测试使用本机 Chrome，无需额外下载 Playwright 浏览器。桌面测试使用生产构建及 V0.2 测试生成的照片，因此先运行 V0.2 测试。可设置 `RINA_TEST_PHOTO` 指定额外的本地写真测试文件。
