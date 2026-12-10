@@ -259,7 +259,7 @@ try {
   await page.locator("#focal").fill("200");
   await page.locator("#focal").press("Tab");
   const ultrawide = await readPose(page);
-  await page.locator('input[type=file][accept=".json"]').setInputFiles({
+  await page.getByLabel("载入姿态文件", { exact: true }).setInputFiles({
     name: "ultrawide.json",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(ultrawide)),

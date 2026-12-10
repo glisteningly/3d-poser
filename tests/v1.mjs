@@ -55,7 +55,7 @@ try {
   await page.waitForTimeout(200);
   assert.notDeepEqual((await pose()).camera.position, rolled.camera.position);
   pass("相机独立侧倾与滚轮缩放");
-  await page.locator('input[type=file][accept=".json"]').setInputFiles({
+  await page.getByLabel("载入姿态文件", { exact: true }).setInputFiles({
     name: "pose.json",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(rotated)),

@@ -18,6 +18,8 @@ import {
   type Pose,
 } from "./viewer";
 import { defaultModel } from "./models";
+import FaceRefinement from "./FaceRefinement.vue";
+import type { FitResult } from "./pose-fit";
 import { readSettings, writeSettings } from "./settings";
 import {
   compareLandmarks,
@@ -91,6 +93,16 @@ const anchor = ref<FaceAnchor>(),
 let focalGesture: CameraFrame | undefined;
 type ModelSource = File | "high";
 let modelSource: ModelSource = "high";
+type RefinementRecord = {
+  modelFingerprint: string;
+  mode: FitResult["mode"];
+  focal: number;
+  pointCount: number;
+  rms: number;
+  normalizedRms: number;
+  pose: Pose;
+};
+const refinementRecord = ref<RefinementRecord>();
 type Snapshot = {
   pose: Pose;
   frame: CameraFrame;
@@ -99,6 +111,7 @@ type Snapshot = {
   height: number;
   anchor?: FaceAnchor;
   useAnchor: boolean;
+  refinement?: RefinementRecord;
 };
 const slots = reactive<{ A?: Snapshot; B?: Snapshot }>({});
 const historyCount = ref(0);
@@ -206,6 +219,7 @@ async function load(url: string, name: string, source: ModelSource) {
       source === "high" ? defaultModel.eyeHeight : 0,
     );
     modelName.value = name;
+    refinementRecord.value = undefined;
     modelSource = source;
     anchor.value = undefined;
     picking.value = undefined;
@@ -298,6 +312,7 @@ function snapshot(): Snapshot {
     height: height.value,
     anchor: anchor.value,
     useAnchor: useAnchor.value,
+    refinement: refinementRecord.value,
   };
 }
 function remember(before?: Snapshot) {
@@ -369,6 +384,7 @@ async function restoreSnapshot(saved: Snapshot) {
   viewer!.applyFrame(saved.frame);
   anchor.value = saved.anchor;
   useAnchor.value = saved.useAnchor;
+  refinementRecord.value = saved.refinement;
   syncPose();
 }
 async function applySnapshot(saved: Snapshot, undo = false) {
@@ -583,6 +599,22 @@ function selectPhotoCenter(event: MouseEvent) {
     ),
   };
 }
+function samePose(a: Pose, b: Pose) {
+  const close = (x: number[], y: number[]) =>
+    x.length === y.length && x.every((n, i) => Math.abs(n - y[i]) < 1e-7);
+  return (
+    a.model === b.model &&
+    (close(a.rotation, b.rotation) ||
+      close(
+        a.rotation,
+        b.rotation.map((n) => -n),
+      )) &&
+    close(a.camera.position, b.camera.position) &&
+    close(a.camera.target, b.camera.target) &&
+    close(a.camera.up, b.camera.up) &&
+    Math.abs(a.camera.fov - b.camera.fov) < 1e-7
+  );
+}
 function metadata(
   frame: CameraFrame,
   w: number,
@@ -627,6 +659,11 @@ function metadata(
           crop: region ?? null,
           type: region ? cropMode.value : "full",
           poseMatch: calibrated.value ? "baseline-set" : null,
+          sourceRefinement:
+            refinementRecord.value &&
+            samePose(viewer!.pose(), refinementRecord.value.pose)
+              ? refinementRecord.value
+              : null,
           created: new Date().toISOString(),
         },
         null,
@@ -780,6 +817,7 @@ async function match() {
       calibrated.value = true;
     }
     viewer!.restore(matchedPose(calibration, target, currentCamera));
+    refinementRecord.value = undefined;
     remember(before);
     syncPose();
     faceStatus.value = "姿态已匹配 · 可继续手动微调";
@@ -807,6 +845,36 @@ async function setBaseline() {
     faceStatus.value = "基准识别失败，请放大并调整到正面";
   } finally {
     busy.value = false;
+  }
+}
+async function refinementInitial(target: FaceResult) {
+  const camera = viewer!.pose().camera;
+  if (!calibration) {
+    calibration = await calibrate(viewer!, true);
+    calibrated.value = true;
+  }
+  return matchedPose(calibration, target, camera);
+}
+function applyRefinement(result: FitResult) {
+  const before = snapshot();
+  try {
+    viewer!.restore(result.pose);
+    viewer!.applyFrame(result.frame);
+    syncPose();
+    refinementRecord.value = {
+      modelFingerprint: result.calibrationId,
+      mode: result.mode,
+      focal: result.frame.focal,
+      pointCount: result.count,
+      rms: result.rms,
+      normalizedRms: result.normalizedRms,
+      pose: viewer!.pose(),
+    };
+    remember(before);
+    message.value = `已应用 ${result.frame.focal} mm 精细候选，可撤销；投影误差不代表真实姿态精度。`;
+  } catch (e) {
+    restoreSnapshot(before).catch(fail);
+    fail(e);
   }
 }
 function photoAspect() {
@@ -1009,7 +1077,7 @@ onBeforeUnmount(() => {
           <strong>RINA <span>3D POSER</span></strong
           ><small>让每一个视角，都恰到好处。</small>
         </div>
-        <span class="version">V0.3.0</span>
+        <span class="version">V0.4.0</span>
       </div>
       <div class="header-actions">
         <button :disabled="!ready" @click="poseInput?.click()">载入姿态</button
@@ -1091,6 +1159,18 @@ onBeforeUnmount(() => {
             calibrated ? "✓ 已有正面基准 · 重新设置" : "将当前视角设为正面基准"
           }}
         </button>
+        <FaceRefinement
+          v-if="viewer && modelName"
+          :key="viewer.modelFingerprint"
+          :viewer="viewer"
+          :photo="photoImage"
+          :aspect="outputAspect"
+          :disabled="!ready"
+          :initial="refinementInitial"
+          @lock="busy = $event"
+          @apply="applyRefinement"
+          @aspect="photoAspect"
+        />
         <div v-if="photoUrl" class="photo-options">
           <label><input v-model="showPoints" type="checkbox" />显示关键点</label
           ><label><input v-model="overlay" type="checkbox" />叠加对照</label
@@ -1753,6 +1833,7 @@ onBeforeUnmount(() => {
       @change="importModel"
     /><input
       ref="poseInput"
+      aria-label="载入姿态文件"
       hidden
       type="file"
       accept=".json"

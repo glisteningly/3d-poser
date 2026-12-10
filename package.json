@@ -1,6 +1,6 @@
 {
   "name": "rina-3d-poser",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,7 +14,8 @@
     "format": "prettier --write src electron scripts tests vite.config.ts",
     "prepare-assets": "node scripts/prepare-assets.mjs",
     "test:settings": "node tests/v021.mjs && node tests/preferences-desktop.mjs",
-    "test:v03": "node tests/v03.mjs"
+    "test:v03": "node tests/v03.mjs",
+    "test:refinement": "node tests/pose-fit.mjs && node tests/refinement.mjs"
   },
   "main": "electron/main.cjs",
   "dependencies": {

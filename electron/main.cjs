@@ -9,6 +9,7 @@ const {
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { randomUUID } = require("node:crypto");
 protocol.registerSchemesAsPrivileged([
   {
     scheme: "rina",
@@ -29,6 +30,78 @@ function checkExportCaller(event) {
   )
     throw Error("Invalid export caller");
 }
+function calibrationFile(fingerprint) {
+  if (typeof fingerprint !== "string" || !/^[a-f0-9]{64}$/.test(fingerprint))
+    throw Error("Invalid model fingerprint");
+  return path.join(
+    app.getPath("userData"),
+    "face-calibrations",
+    fingerprint + ".json",
+  );
+}
+ipcMain.handle("calibration:read", async (event, fingerprint) => {
+  checkExportCaller(event);
+  const file = calibrationFile(fingerprint);
+  try {
+    if ((await fs.stat(file)).size > 256000) throw Error("标定文件过大");
+    return JSON.parse(await fs.readFile(file, "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+});
+ipcMain.handle("calibration:write", async (event, fingerprint, value) => {
+  checkExportCaller(event);
+  const file = calibrationFile(fingerprint);
+  if (
+    !value ||
+    value.version !== 1 ||
+    value.fingerprint !== fingerprint ||
+    value.coordinates !== "model-local-v1" ||
+    value.detector !== "face-landmarker-478-v1" ||
+    !Array.isArray(value.points) ||
+    value.points.length !== 13
+  )
+    throw Error("标定数据无效");
+  const json = JSON.stringify(value);
+  if (
+    typeof value.model !== "string" ||
+    value.model.length > 255 ||
+    new Set(value.points.map((p) => p?.id)).size !== 13 ||
+    value.points.some(
+      (p) =>
+        !p ||
+        typeof p.id !== "string" ||
+        p.id.length > 64 ||
+        !Number.isInteger(p.index) ||
+        p.index < 0 ||
+        p.index > 477 ||
+        typeof p.enabled !== "boolean" ||
+        !Number.isFinite(p.weight) ||
+        p.weight < 0.05 ||
+        p.weight > 5 ||
+        (p.position !== undefined &&
+          (!Array.isArray(p.position) ||
+            p.position.length !== 3 ||
+            !p.position.every(
+              (n) =>
+                typeof n === "number" &&
+                Number.isFinite(n) &&
+                Math.abs(n) < 1e6,
+            ))),
+    )
+  )
+    throw Error("标定点数据无效");
+  if (Buffer.byteLength(json) > 256000) throw Error("标定数据过大");
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const temp = file + "." + randomUUID() + ".tmp";
+  try {
+    await fs.writeFile(temp, json, { flag: "wx" });
+    await fs.rename(temp, file);
+  } finally {
+    await fs.unlink(temp).catch(() => {});
+  }
+});
 ipcMain.handle("exports:open", async (event) => {
   checkExportCaller(event);
   exportDirectory = undefined;

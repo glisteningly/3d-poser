@@ -30,6 +30,7 @@ export class Viewer {
   grid = new T.GridHelper(10, 20, 0x58616d, 0x303943);
   axes = new T.AxesHelper(1.4);
   modelName = "";
+  modelFingerprint = "";
   triangles = 0;
   private pmrem: T.PMREMGenerator;
   private environment: T.WebGLRenderTarget;
@@ -150,9 +151,19 @@ export class Viewer {
   ) {
     const token = ++this.ticket;
     const loader = new GLTFLoader().setDRACOLoader(this.draco);
-    const gltf = await loader.loadAsync(url, (e) =>
-      onProgress(e.total ? Math.round((e.loaded / e.total) * 100) : 0),
-    );
+    const bytes = (await new T.FileLoader()
+      .setResponseType("arraybuffer")
+      .loadAsync(url, (e) =>
+        onProgress(e.total ? Math.round((e.loaded / e.total) * 100) : 0),
+      )) as ArrayBuffer;
+    const fingerprint = Array.from(
+      new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+      (byte) => byte.toString(16).padStart(2, "0"),
+    ).join("");
+    const basePath = url.startsWith("blob:")
+      ? ""
+      : T.LoaderUtils.extractUrlBase(url);
+    const gltf = await loader.parseAsync(bytes, basePath);
     if (token !== this.ticket) {
       this.disposeObject(gltf.scene);
       return;
@@ -178,6 +189,7 @@ export class Viewer {
     }
     this.model = object;
     this.modelName = name;
+    this.modelFingerprint = fingerprint;
     this.homeCameraHeight = homeCameraHeight;
     this.pivot.add(object);
     this.pivot.quaternion.identity();
@@ -269,12 +281,13 @@ export class Viewer {
     this.validDistance(position, this.controls.target);
     this.applyFrame({ ...this.frame(), position: position.toArray() });
   }
-  pick(x: number, y: number) {
+  pick(x: number, y: number, frame?: CameraFrame) {
     if (!this.model) return;
-    this.camera.updateMatrixWorld();
+    const camera = frame ? this.cameraFor(frame) : this.camera;
+    camera.updateMatrixWorld();
     this.pivot.updateWorldMatrix(true, true);
     const ray = new T.Raycaster();
-    ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), this.camera);
+    ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), camera);
     const hit = ray.intersectObject(this.model, true)[0];
     if (hit) return this.model.worldToLocal(hit.point.clone()).toArray();
   }
